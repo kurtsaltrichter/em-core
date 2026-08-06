@@ -32,11 +32,14 @@ BASE_URL = "https://api.polygon.io"
 DEFAULT_TIMEOUT = 10.0
 
 # Transient-failure retry policy. Polygon returns 429 under rate limiting and
-# occasional 5xx during maintenance; a bounded exponential backoff lets a page
-# ride out a blip instead of failing the whole request (the dashboard's EM tabs
-# and Market Structure page fan out many calls, so a single un-retried 429 can
-# blank the page). Retries are bounded so a real outage still fails fast.
-DEFAULT_MAX_RETRIES = 2
+# occasional 5xx during maintenance; a bounded exponential backoff lets a caller
+# ride out a blip instead of failing outright.
+#
+# Retries default to OFF (0). On a latency-critical request path (the Flask
+# dashboard), a slow/hung upstream can starve the worker pool; retrying would
+# hold each worker even longer and deepen an outage. Background callers that are
+# not latency-critical (the TripWire scanner) can opt in with max_retries=N.
+DEFAULT_MAX_RETRIES = 0
 RETRYABLE_STATUS: frozenset[int] = frozenset({429, 500, 502, 503, 504})
 _BACKOFF_BASE = 0.5
 _BACKOFF_CAP = 8.0

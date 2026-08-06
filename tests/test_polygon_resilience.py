@@ -100,6 +100,22 @@ def test_sync_stock_snapshot_404_returns_none_without_retry():
     assert calls["n"] == 1
 
 
+def test_default_client_does_not_retry():
+    # Default (no max_retries passed) must be non-regressive: one attempt only,
+    # so a slow/hung upstream can't be amplified into deeper worker starvation.
+    calls = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        return httpx.Response(503, text="down")
+
+    with _sync_client(handler) as c:  # no max_retries → DEFAULT_MAX_RETRIES (0)
+        with pytest.raises(polygon.PolygonError):
+            c.get_stock_snapshot("SPY")
+
+    assert calls["n"] == 1
+
+
 def test_retries_disabled_when_max_retries_zero():
     calls = {"n": 0}
 
